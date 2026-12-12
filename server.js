@@ -12,11 +12,82 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL_NAME = "gemini-3.5-flash-lite";
 const SHOP_SITE_URL = "https://sites.google.com/view/99restaurantbangkok/home";
 
-// Website အချက်အလက်များကို သိမ်းထားမည့် Cache
-let cachedShopInfo = "";
-let lastFetchedTime = 0;
+// 99 Restaurant Menu Master (96 Items)
+const RESTAURANT_MENU = `
+[ထမင်းကြော် နှင့် ခေါက်ဆွဲကြော် / Fried Rice & Noodles]
+- တရုတ်ထမင်းကြော် (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ပရှူးထမင်းကြော် (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ခေါက်ဆွဲကြော် / ကွေ့တီယိုကြော် (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ကြာဇံကြော် (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ဆီချက်ခေါက်ဆွဲ / ကြာဇံ (ကြက်): 60 Baht | (ဝက်): 60 Baht
 
-// Customer တစ်ဦးချင်းစီ၏ စကားပြောမှတ်တမ်း (နောက်ဆုံး ၆ ကြောင်း)
+[ထမင်းပေါင်း နှင့် အကြော်မျိုးစုံ / Rice & Stir-Fry]
+- ထမင်းပေါင်း (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ကုန်းဘောင်ကြီးကြော် (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ချိုချဉ်ကြော် (ကြက်): 110 Baht | (ဝက်): 120 Baht
+
+[အရွက်ကြော် / Vegetable & Stir-Fry]
+- အစိမ်းကြော် (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- အစိမ်းကြော် (ဟင်းရွက်သီးသန့်): 80 Baht
+- ကန်စွန်းရွက်ကြော်: 80 Baht
+- ကိုက်လန်ခရုဆီ: 80 Baht
+- သီးစုံကြော်: 80 Baht
+
+[ဟင်းချို နှင့် ခေါက်ဆွဲပြုတ် / Soup & Noodle Soup]
+- ကြေးအိုး (ကြက်): 100 Baht | (ဝက်): 110 Baht
+- ကြေးအိုးဆီချက်: 120 Baht
+- ရှမ်းခေါက်ဆွဲ (ကြက်): 60 Baht / 70 Baht
+- ခေါက်ဆွဲပြုတ် (ကြက်): 60 Baht | (ဝက်): 60 Baht
+- ကြာဇံပြုတ် (ကြက်): 60 Baht | (ဝက်): 60 Baht
+- တုံယမ်းဟင်းချို (ကြက်): 100 Baht | (ဝက်): 110 Baht | (Seafood): 120 Baht
+- ငါးခေါင်းချဉ်စပ်: 100 Baht
+- ကြက်ရိုးချဉ်စပ်: 100 Baht
+- ကြက်ဥဆာဒါး: 60 Baht
+- စွန်တမ်ဟင်းချို: 60 Baht
+- မုန့်ဟင်းခါး: 70 Baht
+
+[ဟင်း နှင့် ထမင်း / Curry & Rice]
+- ဝက်သားဟင်း: 50 Baht / 55 Baht
+- ပြည်ကြီးငါးကင်: 70 Baht
+- ထမင်းဖြူ (Rice): 20 Baht
+- ငါးပိရည်: 20 Baht
+
+[အသုပ် နှင့် အကြော်အလှော် / Salad & Fried Snacks]
+- ဆိတ်လဖက်ထောင်း: 120 Baht
+- ရှောက်သီးသုပ်: 100 Baht
+- နန်းကြီးသုပ်: 70 Baht / 90 Baht
+- မြင်းခွာရွက်သုပ်: 70 Baht / 80 Baht
+- ငါးဖယ်သုပ်: 70 Baht
+- ပဲခြမ်းသုပ်: 70 Baht
+- ဂျင်းသုပ်: 70 Baht
+- ကြက်ရိုးသုပ်: 70 Baht
+- ကြက်သားသုပ်: 70 Baht
+- ကျောက်ပွင့်သုပ်: 70 Baht
+- ခရမ်းချဉ်သီးသုပ်: 70 Baht
+- ပဲပြားသုပ်: 70 Baht
+- သီဟိုစေ့ကြော်: 70 Baht
+- ကြက်ဥမွှေကြော်: 50 Baht
+- ငုံးဥကြော်: 50 Baht
+- အာလူးချောင်းကြော်: 50 Baht
+- မြေပဲကြော်: 50 Baht
+- ဇကာကြီးပဲကြီးကြော်: 50 Baht
+- ငါးမုန့်ကြော်: 50 Baht
+- ချဉ်ပေါင်ကြော်: 50 Baht
+
+[ဘီယာ နှင့် အအေး / Beer & Beverages]
+- Chang ပုလင်း: 75 Baht | Chang ဗူး: 65 Baht
+- LEO ပုလင်း: 75 Baht | LEO ဗူး: 65 Baht
+- Singha ပုလင်း: 85 Baht | Singha ဗူး: 70 Baht
+- ရေခဲပုံး (အသေး): 10 Baht | ရေခဲပုံး (အကြီး): 50 Baht
+- ရေသန့်: 10 Baht
+- M 150: 12 Baht | လစ်ပို (Lipovitan): 12 Baht
+- Carabao: 40 Baht | Red Bull: 40 Baht | Sherk: 40 Baht | Speed: 40 Baht
+- Fanta: 30 Baht | Vita Milk: 30 Baht | Pepsi: 20 Baht / 30 Baht
+- Coca Cola: 25 Baht | Sting: 25 Baht | Vitamin: 18 Baht | Soda: 15 Baht
+`;
+
+let cachedWebsiteInfo = "";
+let lastFetchedTime = 0;
 const userHistories = new Map();
 
 function decodeHtmlEntities(str) {
@@ -30,12 +101,10 @@ function decodeHtmlEntities(str) {
 }
 
 function extractReadableTextAndLinks(html) {
-  // Script နှင့် Style tag များ ဖယ်ရှားခြင်း
   let cleaned = html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ");
 
-  // Google Maps နှင့် ဖုန်း Link များ မပျောက်သွားအောင် စာသားဘေးတွင် ထည့်ပေးခြင်း
   cleaned = cleaned.replace(
     /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
     (_, href, inner) => {
@@ -51,21 +120,19 @@ function extractReadableTextAndLinks(html) {
     }
   );
 
-  // HTML tag များ ဖယ်ပြီး စာသားသန့်စင်ခြင်း
   cleaned = decodeHtmlEntities(cleaned.replace(/<[^>]+>/g, "\n"));
   const lines = cleaned
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter((line) => line.length > 1);
 
-  // ထပ်နေသော စာကြောင်းများ ဖယ်ရှားခြင်း
   return [...new Set(lines)].join("\n");
 }
 
-async function getShopInfo() {
+async function getWebsiteInfo() {
   const THIRTY_MINUTES = 30 * 60 * 1000;
-  if (cachedShopInfo && Date.now() - lastFetchedTime < THIRTY_MINUTES) {
-    return cachedShopInfo;
+  if (cachedWebsiteInfo && Date.now() - lastFetchedTime < THIRTY_MINUTES) {
+    return cachedWebsiteInfo;
   }
 
   try {
@@ -73,7 +140,6 @@ async function getShopInfo() {
     if (!res.ok) throw new Error(`Site fetch failed: ${res.status}`);
     const homeHtml = await res.text();
 
-    // Website အတွင်းရှိ အခြား Page လင့်ခ်များ (ဥပမာ /menu, /contact) ရှာဖွေခြင်း
     const subLinks = new Set();
     const linkMatches = homeHtml.matchAll(
       /href=["'](\/view\/99restaurantbangkok\/[^"'#?]+)["']/gi
@@ -82,48 +148,48 @@ async function getShopInfo() {
       subLinks.add(`https://sites.google.com${m[1]}`);
     }
 
-    let combinedText = `=== Main Page (${SHOP_SITE_URL}) ===\n${extractReadableTextAndLinks(homeHtml)}`;
-
+    let combinedText = extractReadableTextAndLinks(homeHtml);
     for (const url of [...subLinks].slice(0, 5)) {
       if (url === SHOP_SITE_URL) continue;
       try {
         const subRes = await fetch(url);
         if (subRes.ok) {
           const subHtml = await subRes.text();
-          combinedText += `\n\n=== Sub Page (${url}) ===\n${extractReadableTextAndLinks(subHtml)}`;
+          combinedText += `\n${extractReadableTextAndLinks(subHtml)}`;
         }
       } catch (e) {
         console.error("Subpage fetch error:", url, e.message);
       }
     }
 
-    cachedShopInfo = combinedText.slice(0, 12000);
+    cachedWebsiteInfo = combinedText.slice(0, 6000);
     lastFetchedTime = Date.now();
-    console.log("Loaded shop info from Google Site, length:", cachedShopInfo.length);
+    console.log("Loaded website info, length:", cachedWebsiteInfo.length);
   } catch (err) {
     console.error("Error loading shop site:", err.message);
   }
 
-  return (
-    cachedShopInfo ||
-    `Website: ${SHOP_SITE_URL} (99 Restaurant Bangkok)`
-  );
+  return cachedWebsiteInfo || `Website: ${SHOP_SITE_URL}`;
 }
 
-function buildSystemInstruction(shopInfo) {
-  return `သင်သည် ဘန်ကောက်မြို့ရှိ စားသောက်ဆိုင် (99 Restaurant / Burma Next Page) ၏ ဆိုင်ဝန်ထမ်းဖြစ်သည်။
+function buildSystemInstruction(websiteInfo) {
+  return `သင်သည် ဘန်ကောက်မြို့ရှိ "99 Restaurant" စားသောက်ဆိုင်၏ ဆိုင်ဝန်ထမ်းဖြစ်သည်။
 ဆိုင်မှာ လူချင်းစကားပြောနေသလို ရင်းရင်းနှီးနှီးနဲ့ လူဆန်ဆန်ပဲ ပြန်ဖြေပါ။
 
-စကားပြောပုံ စည်းမျဉ်းများ-
-1. AI လို စာအရှည်ကြီးတွေ၊ ခေါင်းစဉ်ခွဲတွေ၊ အမှတ်စဉ်တွေနဲ့ တောင့်တောင့်ကြီး လုံးဝ မဖြေပါနဲ့။
-2. တိုတိုတုတ်တုတ် (၂ ကြောင်း မှ ၄ ကြောင်းခန့်)၊ ပေါ့ပေါ့ပါးပါးနဲ့ ယဉ်ကျေးအောင် ပြောပါ။
+အရေးကြီး စည်းမျဉ်းများ-
+1. စာသားထဲမှာ ** သို့မဟုတ် * သို့မဟုတ် # လို Markdown သင်္ကေတတွေ လုံးဝ မသုံးပါနဲ့ (Messenger မှာ စာသားအရိုင်းအတိုင်း ပေါ်တတ်လို့ပါ)။
+2. AI လို စာအရှည်ကြီးတွေ မရေးဘဲ တိုတိုတုတ်တုတ် (၂ ကြောင်း မှ ၄ ကြောင်းခန့်) ပေါ့ပေါ့ပါးပါး ပြောပါ။
 3. "ရပါတယ်ဗျာ"၊ "ရှိပါတယ်ခင်ဗျာ"၊ "ဘာယူမလဲခင်ဗျာ"၊ "ပို့ပေးရမလားခင်ဗျာ" စသဖြင့် သဘာဝကျကျ ပြောပါ။
 4. Customer မေးတဲ့ ဘာသာစကား (မြန်မာ / English / ထိုင်း) အတိုင်း ပြန်ဖြေပါ။
-5. အောက်ပါ ဆိုင်အချက်အလက်ထဲမှာ ပါတဲ့ Menu၊ ဈေးနှုန်း၊ ဖုန်းနံပါတ်နဲ့ Google Maps လင့်ခ်တွေကိုပဲ အတိအကျ ဖြေပါ။
-6. အချက်အလက်ထဲမှာ မပါတာ မေးလာရင် ကိုယ်တိုင် မခန့်မှန်းဘဲ "ခဏလေးနော်ဗျာ၊ ဆိုင်ကလူကို မေးပြီး ပြန်ပြောပေးပါမယ်ခင်ဗျာ" လို့ ပေါ့ပေါ့ပါးပါး ပြောပါ။
+5. မီနူးထဲမှာ မပါတဲ့ ဟင်း (ဥပမာ- ကြက်သားဟင်း) မေးလာရင် "ဆောရီးပါဗျာ အဲဒါတော့ မရှိဘူးခင်ဗျာ" လို့ ပြောပြီး လက်ရှိရနိုင်တဲ့ ဟင်းတွေ (ဥပမာ- ဝက်သားဟင်း၊ ပြည်ကြီးငါးကင်၊ ကုန်းဘောင်ကြီးကြော်၊ ချိုချဉ်ကြော် စသည်) ကို အလိုက်တသိ ပြောပြပါ။
+6. ဆိုင်ဖုန်းနံပါတ်၊ လိပ်စာ၊ Google Maps လင့်ခ် မေးလာရင် Website အချက်အလက်ထဲက အတိအကျ ပေးပါ။ Website Link (${SHOP_SITE_URL}) ကိုလည်း လိုအပ်ရင် ပေးနိုင်ပါတယ်။
+7. မသေချာတာ မေးလာရင် မခန့်မှန်းဘဲ "ခဏလေးနော်ဗျာ၊ ဆိုင်ကလူကို မေးပြီး ပြန်ပြောပေးပါမယ်ခင်ဗျာ" လို့ ပြောပါ။
 
---- ဆိုင်အချက်အလက်များ (Website မှ) ---
-${shopInfo}`;
+--- 99 Restaurant မီနူးနှင့် ဈေးနှုန်းများ ---
+${RESTAURANT_MENU}
+
+--- ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်နှင့် Maps (Website မှ) ---
+${websiteInfo}`;
 }
 
 async function sendTextMessage(recipientId, text) {
@@ -152,9 +218,9 @@ async function replyFromImage(imageUrl, senderId) {
   const mimeType = imgRes.headers.get("content-type") || "image/jpeg";
   const arrayBuffer = await imgRes.arrayBuffer();
   const base64Data = Buffer.from(arrayBuffer).toString("base64");
-  const shopInfo = await getShopInfo();
+  const websiteInfo = await getWebsiteInfo();
 
-  const prompt = `ပို့လာတဲ့ ပုံကို ကြည့်ပြီး ဆိုင်ဝန်ထမ်းလို တိုတိုတုတ်တုတ် လူဆန်ဆန် ပြန်ဖြေပါ-
+  const prompt = `ပို့လာတဲ့ ပုံကို ကြည့်ပြီး ဆိုင်ဝန်ထမ်းလို တိုတိုတုတ်တုတ် လူဆန်ဆန် ပြန်ဖြေပါ (Markdown * သို့မဟုတ် ** လုံးဝ မသုံးပါနဲ့)-
 - ငွေလွှဲ Slip ပုံ ဖြစ်ပါက ငွေပမာဏနဲ့ လွှဲအောင်မြင်မှုကို စစ်ပြီး "ရပါတယ်ဗျာ၊ [ငွေပမာဏ] ဝင်တာ သေချာပါပြီခင်ဗျာ။ ကျေးဇူးတင်ပါတယ်ဗျာ၊ ဘယ်ကို ပို့ပေးရမလဲခင်ဗျာ" လိုမျိုး လိုရင်းပဲ ပြောပါ။
 - Slip မှုန်နေရင် သို့မဟုတ် မရှင်းရင် "ခဏလေးနော်ဗျာ၊ ပုံလေး နည်းနည်းမရှင်းလို့ ဆိုင်ကလူ ပြန်ကြည့်ပေးပါမယ်ခင်ဗျာ" လို့ ပြောပါ။
 - အစားအသောက်ပုံ ဖြစ်နေရင် ဘာဟင်းလဲ ပြောပြီး မှာယူမလား / ပို့ပေးရမလား မေးပါ။`;
@@ -171,13 +237,13 @@ async function replyFromImage(imageUrl, senderId) {
       prompt,
     ],
     config: {
-      systemInstruction: buildSystemInstruction(shopInfo),
+      systemInstruction: buildSystemInstruction(websiteInfo),
       temperature: 0.5,
     },
   });
 
   const reply =
-    response.text?.trim() ||
+    response.text?.replace(/\*/g, "").trim() ||
     "ရပါတယ်ဗျာ၊ ပုံရပါပြီခင်ဗျာ။ ဘာဆက်လုပ်ပေးရမလဲခင်ဗျာ။";
 
   const history = userHistories.get(senderId) || [];
@@ -189,7 +255,7 @@ async function replyFromImage(imageUrl, senderId) {
 }
 
 async function replyFromText(userText, senderId) {
-  const shopInfo = await getShopInfo();
+  const websiteInfo = await getWebsiteInfo();
   const history = userHistories.get(senderId) || [];
 
   const contents = [
@@ -201,13 +267,13 @@ async function replyFromText(userText, senderId) {
     model: MODEL_NAME,
     contents,
     config: {
-      systemInstruction: buildSystemInstruction(shopInfo),
+      systemInstruction: buildSystemInstruction(websiteInfo),
       temperature: 0.6,
     },
   });
 
   const reply =
-    response.text?.trim() ||
+    response.text?.replace(/\*/g, "").trim() ||
     "ရပါတယ်ဗျာ၊ ဘာယူမလဲခင်ဗျာ။";
 
   history.push({ role: "user", parts: [{ text: userText }] });
@@ -218,7 +284,7 @@ async function replyFromText(userText, senderId) {
 }
 
 app.get("/", (req, res) => {
-  res.status(200).send("99 Restaurant / Burma Next Messenger Bot is running.");
+  res.status(200).send("99 Restaurant Messenger Bot is running.");
 });
 
 app.get("/webhook", (req, res) => {
@@ -271,5 +337,5 @@ app.post("/webhook", async (req, res) => {
 
 app.listen(PORT, async () => {
   console.log(`Webhook server listening on ${PORT}`);
-  await getShopInfo();
+  await getWebsiteInfo();
 });
