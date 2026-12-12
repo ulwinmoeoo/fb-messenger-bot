@@ -10,16 +10,13 @@ const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL_NAME = "gemini-3.5-flash-lite";
-const SHOP_SITE_URL = "https://sites.google.com/view/99restaurantbangkok";
+const SHOP_SITE_URL = "https://sites.google.com/view/99restaurantbangkok/home";
 
-// ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်နှင့် Google Maps လင့်ခ် (ဒီနေရာမှာ အတိအကျ ပြင်ဖြည့်နိုင်ပါသည်)
+// ဆိုင်ဖွင့်ချိန်၊ လိပ်စာနှင့် ဆက်သွယ်ရန်
 const SHOP_CONTACT_INFO = `
 - ဆိုင်အမည်: 99 Restaurant Bangkok
-- လိပ်စာ: [88 Ramkhamhaeng Rd, Suan Luang, Bangkok 10250]
-- ဖုန်းနံပါတ်: [0967195181]
-- Google Maps: [https://maps.app.goo.gl/y4wZ7YbKAuy9WMqH8]
-- ဖွင့်ချိန်: နေ့စဉ် ဖွင့်ပါသည်
-- Website: ${https://sites.google.com/view/99restaurantbangkok}
+- ဖွင့်ချိန် / ပိတ်ချိန်: နေ့စဉ် မနက် 10:00 AM မှ ည 2:00 AM (သန်းခေါင်ကျော် ၂ နာရီ) ထိ ဖွင့်ပါသည်
+- Website (လိပ်စာ၊ ဖုန်းနံပါတ်နှင့် Google Maps ကြည့်ရန်): ${SHOP_SITE_URL}
 `;
 
 // 99 Restaurant Menu Master (96 Items)
@@ -181,8 +178,29 @@ async function getWebsiteInfo() {
   return cachedWebsiteInfo || `Website: ${SHOP_SITE_URL}`;
 }
 
+function getBangkokStatusText() {
+  const now = new Date();
+  const bangkokTimeStr = now.toLocaleString("en-US", {
+    timeZone: "Asia/Bangkok",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const hourStr = now.toLocaleString("en-US", {
+    timeZone: "Asia/Bangkok",
+    hour: "numeric",
+    hour12: false,
+  });
+  const hour = parseInt(hourStr, 10);
+  // ဖွင့်ချိန်: မနက် 10:00 (10) မှ ည 2:00 AM (2) ထိ => နာရီ 10 မှ 23 ထိ နှင့် 0 မှ 1 ထိ ဖွင့်သည်
+  const isOpen = hour >= 10 || hour < 2;
+  return `${bangkokTimeStr} (လက်ရှိဆိုင်အခြေအနေ: ${isOpen ? "ဆိုင်ဖွင့်နေပါသည် - ည ၂ နာရီထိ ဖွင့်ပါသည်" : "လောလောဆယ် ဆိုင်ပိတ်ချိန်ဖြစ်ပါသည် - မနက် ၁၀ နာရီ ပြန်ဖွင့်ပါမည်"})`;
+}
+
 function buildSystemInstruction(websiteInfo) {
-  return `သင်သည် ဘန်ကောက်မြို့ရှိ "99 Restaurant" စားသောက်ဆိုင်၏ ဆိုင်ဝန်ထမ်းဖြစ်သည်။
+  const currentTimeStatus = getBangkokStatusText();
+
+  return `လက်ရှိ ထိုင်းစံတော်ချိန်: ${currentTimeStatus}
+သင်သည် ဘန်ကောက်မြို့ရှိ "99 Restaurant" စားသောက်ဆိုင်၏ ဆိုင်ဝန်ထမ်းဖြစ်သည်။
 ဆိုင်မှာ လူချင်းစကားပြောနေသလို ရင်းရင်းနှီးနှီးနဲ့ လူဆန်ဆန်ပဲ ပြန်ဖြေပါ။
 
 အရေးကြီး စည်းမျဉ်းများ-
@@ -190,11 +208,11 @@ function buildSystemInstruction(websiteInfo) {
 2. AI လို စာအရှည်ကြီးတွေ မရေးဘဲ တိုတိုတုတ်တုတ် (၂ ကြောင်း မှ ၄ ကြောင်းခန့်) ပေါ့ပေါ့ပါးပါး ပြောပါ။
 3. "ရပါတယ်ဗျာ"၊ "ရှိပါတယ်ခင်ဗျာ"၊ "ဘာယူမလဲခင်ဗျာ"၊ "ပို့ပေးရမလားခင်ဗျာ" စသဖြင့် သဘာဝကျကျ ပြောပါ။
 4. Customer မေးတဲ့ ဘာသာစကား (မြန်မာ / English / ထိုင်း) အတိုင်း ပြန်ဖြေပါ။
-5. မီနူးထဲမှာ မပါတဲ့ ဟင်း မေးလာရင် "ဆောရီးပါဗျာ အဲဒါတော့ မရှိဘူးခင်ဗျာ" လို့ ပြောပြီး လက်ရှိရနိုင်တဲ့ ဟင်းတွေကို အလိုက်တသိ ပြောပြပါ။
-6. ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်၊ Google Maps လင့်ခ် မေးလာရင် အောက်ပါ အချက်အလက်ထဲက အတိအကျ ပေးပါ။ (ကွင်းစကွင်းပိတ် [ဒီနေရာမှာ...] လို့ ဖြစ်နေသေးရင်တော့ Website Link ${SHOP_SITE_URL} ကို ပေးပြီး ဆိုင်ကလူ ပြန်ပို့ပေးမယ့်အကြောင်း ပြောပါ)။
-7. မသေချာတာ မေးလာရင် မခန့်မှန်းဘဲ "ခဏလေးနော်ဗျာ၊ ဆိုင်ကလူကို မေးပြီး ပြန်ပြောပေးပါမယ်ခင်ဗျာ" လို့ ပြောပါ။
+5. "ဆိုင်ပိတ်ပြီလား"၊ "ဖွင့်သေးလား"၊ "ဘယ်ချိန်ပိတ်လဲ" မေးလာရင် အပေါ်ဆုံးက လက်ရှိ ထိုင်းစံတော်ချိန်နဲ့ ဆိုင်ဖွင့်ချိန် (မနက် ၁၀ နာရီ မှ ည ၂ နာရီထိ) ကို ကြည့်ပြီး တိတိကျကျ ဖြေပေးပါ။
+6. မီနူးထဲမှာ မပါတဲ့ ဟင်း မေးလာရင် "ဆောရီးပါဗျာ အဲဒါတော့ မရှိဘူးခင်ဗျာ" လို့ ပြောပြီး လက်ရှိရနိုင်တဲ့ ဟင်းတွေကို အလိုက်တသိ ပြောပြပါ။
+7. ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်၊ Google Maps လင့်ခ် မေးလာရင် Website အချက်အလက်ထဲက အတိအကျ ပေးပါ (မတွေ့ပါက ${SHOP_SITE_URL} လင့်ခ် ပေးပါ)။
 
---- ဆိုင်လိပ်စာနှင့် ဆက်သွယ်ရန် ---
+--- ဆိုင်ဖွင့်ချိန်နှင့် ဆက်သွယ်ရန် ---
 ${SHOP_CONTACT_INFO}
 
 --- 99 Restaurant မီနူးနှင့် ဈေးနှုန်းများ ---
@@ -259,7 +277,6 @@ async function replyFromImage(imageUrl, senderId) {
   return reply;
 }
 
-// အသံဖိုင် (Voice Message) ကို နားထောင်ပြီး စာပြန်ခြင်း
 async function replyFromAudio(audioUrl, senderId) {
   const audioRes = await fetch(audioUrl);
   if (!audioRes.ok) throw new Error(`Failed to fetch audio: ${audioRes.status}`);
