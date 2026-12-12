@@ -10,7 +10,17 @@ const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL_NAME = "gemini-3.5-flash-lite";
-const SHOP_SITE_URL = "https://sites.google.com/view/99restaurantbangkok/home";
+const SHOP_SITE_URL = "https://sites.google.com/view/99restaurantbangkok";
+
+// ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်နှင့် Google Maps လင့်ခ် (ဒီနေရာမှာ အတိအကျ ပြင်ဖြည့်နိုင်ပါသည်)
+const SHOP_CONTACT_INFO = `
+- ဆိုင်အမည်: 99 Restaurant Bangkok
+- လိပ်စာ: [88 Ramkhamhaeng Rd, Suan Luang, Bangkok 10250]
+- ဖုန်းနံပါတ်: [0967195181]
+- Google Maps: [https://maps.app.goo.gl/y4wZ7YbKAuy9WMqH8]
+- ဖွင့်ချိန်: နေ့စဉ် ဖွင့်ပါသည်
+- Website: ${https://sites.google.com/view/99restaurantbangkok}
+`;
 
 // 99 Restaurant Menu Master (96 Items)
 const RESTAURANT_MENU = `
@@ -162,9 +172,8 @@ async function getWebsiteInfo() {
       }
     }
 
-    cachedWebsiteInfo = combinedText.slice(0, 6000);
+    cachedWebsiteInfo = combinedText.slice(0, 20000);
     lastFetchedTime = Date.now();
-    console.log("Loaded website info, length:", cachedWebsiteInfo.length);
   } catch (err) {
     console.error("Error loading shop site:", err.message);
   }
@@ -177,18 +186,21 @@ function buildSystemInstruction(websiteInfo) {
 ဆိုင်မှာ လူချင်းစကားပြောနေသလို ရင်းရင်းနှီးနှီးနဲ့ လူဆန်ဆန်ပဲ ပြန်ဖြေပါ။
 
 အရေးကြီး စည်းမျဉ်းများ-
-1. စာသားထဲမှာ ** သို့မဟုတ် * သို့မဟုတ် # လို Markdown သင်္ကေတတွေ လုံးဝ မသုံးပါနဲ့ (Messenger မှာ စာသားအရိုင်းအတိုင်း ပေါ်တတ်လို့ပါ)။
+1. စာသားထဲမှာ ** သို့မဟုတ် * သို့မဟုတ် # လို Markdown သင်္ကေတတွေ လုံးဝ မသုံးပါနဲ့။
 2. AI လို စာအရှည်ကြီးတွေ မရေးဘဲ တိုတိုတုတ်တုတ် (၂ ကြောင်း မှ ၄ ကြောင်းခန့်) ပေါ့ပေါ့ပါးပါး ပြောပါ။
 3. "ရပါတယ်ဗျာ"၊ "ရှိပါတယ်ခင်ဗျာ"၊ "ဘာယူမလဲခင်ဗျာ"၊ "ပို့ပေးရမလားခင်ဗျာ" စသဖြင့် သဘာဝကျကျ ပြောပါ။
 4. Customer မေးတဲ့ ဘာသာစကား (မြန်မာ / English / ထိုင်း) အတိုင်း ပြန်ဖြေပါ။
-5. မီနူးထဲမှာ မပါတဲ့ ဟင်း (ဥပမာ- ကြက်သားဟင်း) မေးလာရင် "ဆောရီးပါဗျာ အဲဒါတော့ မရှိဘူးခင်ဗျာ" လို့ ပြောပြီး လက်ရှိရနိုင်တဲ့ ဟင်းတွေ (ဥပမာ- ဝက်သားဟင်း၊ ပြည်ကြီးငါးကင်၊ ကုန်းဘောင်ကြီးကြော်၊ ချိုချဉ်ကြော် စသည်) ကို အလိုက်တသိ ပြောပြပါ။
-6. ဆိုင်ဖုန်းနံပါတ်၊ လိပ်စာ၊ Google Maps လင့်ခ် မေးလာရင် Website အချက်အလက်ထဲက အတိအကျ ပေးပါ။ Website Link (${SHOP_SITE_URL}) ကိုလည်း လိုအပ်ရင် ပေးနိုင်ပါတယ်။
+5. မီနူးထဲမှာ မပါတဲ့ ဟင်း မေးလာရင် "ဆောရီးပါဗျာ အဲဒါတော့ မရှိဘူးခင်ဗျာ" လို့ ပြောပြီး လက်ရှိရနိုင်တဲ့ ဟင်းတွေကို အလိုက်တသိ ပြောပြပါ။
+6. ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်၊ Google Maps လင့်ခ် မေးလာရင် အောက်ပါ အချက်အလက်ထဲက အတိအကျ ပေးပါ။ (ကွင်းစကွင်းပိတ် [ဒီနေရာမှာ...] လို့ ဖြစ်နေသေးရင်တော့ Website Link ${SHOP_SITE_URL} ကို ပေးပြီး ဆိုင်ကလူ ပြန်ပို့ပေးမယ့်အကြောင်း ပြောပါ)။
 7. မသေချာတာ မေးလာရင် မခန့်မှန်းဘဲ "ခဏလေးနော်ဗျာ၊ ဆိုင်ကလူကို မေးပြီး ပြန်ပြောပေးပါမယ်ခင်ဗျာ" လို့ ပြောပါ။
+
+--- ဆိုင်လိပ်စာနှင့် ဆက်သွယ်ရန် ---
+${SHOP_CONTACT_INFO}
 
 --- 99 Restaurant မီနူးနှင့် ဈေးနှုန်းများ ---
 ${RESTAURANT_MENU}
 
---- ဆိုင်လိပ်စာ၊ ဖုန်းနံပါတ်နှင့် Maps (Website မှ) ---
+--- Website မှ အချက်အလက်များ ---
 ${websiteInfo}`;
 }
 
@@ -211,9 +223,7 @@ async function sendTextMessage(recipientId, text) {
 
 async function replyFromImage(imageUrl, senderId) {
   const imgRes = await fetch(imageUrl);
-  if (!imgRes.ok) {
-    throw new Error(`Failed to fetch image: ${imgRes.status}`);
-  }
+  if (!imgRes.ok) throw new Error(`Failed to fetch image: ${imgRes.status}`);
 
   const mimeType = imgRes.headers.get("content-type") || "image/jpeg";
   const arrayBuffer = await imgRes.arrayBuffer();
@@ -228,12 +238,7 @@ async function replyFromImage(imageUrl, senderId) {
   const response = await ai.models.generateContent({
     model: MODEL_NAME,
     contents: [
-      {
-        inlineData: {
-          data: base64Data,
-          mimeType,
-        },
-      },
+      { inlineData: { data: base64Data, mimeType } },
       prompt,
     ],
     config: {
@@ -248,6 +253,49 @@ async function replyFromImage(imageUrl, senderId) {
 
   const history = userHistories.get(senderId) || [];
   history.push({ role: "user", parts: [{ text: "[ပုံတစ်ပုံ ပို့လိုက်သည်]" }] });
+  history.push({ role: "model", parts: [{ text: reply }] });
+  userHistories.set(senderId, history.slice(-6));
+
+  return reply;
+}
+
+// အသံဖိုင် (Voice Message) ကို နားထောင်ပြီး စာပြန်ခြင်း
+async function replyFromAudio(audioUrl, senderId) {
+  const audioRes = await fetch(audioUrl);
+  if (!audioRes.ok) throw new Error(`Failed to fetch audio: ${audioRes.status}`);
+
+  const mimeType = audioRes.headers.get("content-type") || "audio/mp4";
+  const arrayBuffer = await audioRes.arrayBuffer();
+  const base64Data = Buffer.from(arrayBuffer).toString("base64");
+  const websiteInfo = await getWebsiteInfo();
+  const history = userHistories.get(senderId) || [];
+
+  const prompt = `Customer က အသံဖိုင် (Voice Message) နဲ့ ပြောလာပါတယ်။ အသံဖိုင်ထဲက ပြောတဲ့စကားကို သေချာနားထောင်ပြီး ဆိုင်ဝန်ထမ်းလို တိုတိုတုတ်တုတ် လူဆန်ဆန် ပြန်ဖြေပေးပါ (Markdown * သို့မဟုတ် ** လုံးဝ မသုံးပါနဲ့)။
+အသံမရှင်းရင် "ခဏလေးနော်ဗျာ၊ အသံလေး နည်းနည်းမရှင်းလို့ စာလေးနဲ့ ပို့ပေးပါဦးခင်ဗျာ" လို့ ယဉ်ကျေးစွာ ပြောပါ။`;
+
+  const response = await ai.models.generateContent({
+    model: MODEL_NAME,
+    contents: [
+      ...history,
+      {
+        role: "user",
+        parts: [
+          { inlineData: { data: base64Data, mimeType } },
+          { text: prompt },
+        ],
+      },
+    ],
+    config: {
+      systemInstruction: buildSystemInstruction(websiteInfo),
+      temperature: 0.5,
+    },
+  });
+
+  const reply =
+    response.text?.replace(/\*/g, "").trim() ||
+    "ခဏလေးနော်ဗျာ၊ အသံလေး နည်းနည်းမရှင်းလို့ စာလေးနဲ့ ပို့ပေးပါဦးခင်ဗျာ။";
+
+  history.push({ role: "user", parts: [{ text: "[အသံဖိုင် ပို့လိုက်သည်]" }] });
   history.push({ role: "model", parts: [{ text: reply }] });
   userHistories.set(senderId, history.slice(-6));
 
@@ -316,9 +364,13 @@ app.post("/webhook", async (req, res) => {
       try {
         const attachments = event.message.attachments || [];
         const imageAttachment = attachments.find((att) => att.type === "image");
+        const audioAttachment = attachments.find((att) => att.type === "audio");
 
         if (imageAttachment?.payload?.url) {
           const reply = await replyFromImage(imageAttachment.payload.url, senderId);
+          await sendTextMessage(senderId, reply);
+        } else if (audioAttachment?.payload?.url) {
+          const reply = await replyFromAudio(audioAttachment.payload.url, senderId);
           await sendTextMessage(senderId, reply);
         } else if (event.message.text) {
           const reply = await replyFromText(event.message.text, senderId);
